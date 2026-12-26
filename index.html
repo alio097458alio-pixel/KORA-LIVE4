@@ -78,7 +78,10 @@ function render() {
 async function load() {
   try {
     const r = await fetch("/api/live");
-    const j = await r.json();
+    const t = await r.text();
+    let j;
+    try { j = JSON.parse(t); }
+    catch { throw new Error("السيرفر رجع HTML بدل JSON (حالة " + r.status + "). افتح الموقع من http://localhost:3000"); }
     if (j.error) throw new Error(j.error);
     const arr = Array.isArray(j) ? j : (j.data || j.response || j.matches || []);
     matches = arr.map(norm);
