@@ -5,8 +5,8 @@ export default async function handler(req, res) {
     const r = await fetch(`https://${host}${path}`, {
       headers: {
         accept: "application/json",
-        "x-rapidapi-host": host,
-        "x-rapidapi-key": process.env.RAPIDAPI_KEY,
+        "x-rapidapi-host": football-live-streaming-api.p.rapidapi.com,
+        "x-rapidapi-key": process.env.f21513f461mshbb73f8a3498b762p1c3613jsnf7e9a449c881,
       },
     });
     const data = await r.json();
