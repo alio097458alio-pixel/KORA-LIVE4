@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كورة لايف</title>
+<style>
+  :root{--bg:#0b1220;--card:#141d33;--acc:#22c55e;--tx:#e5e7eb;--mu:#94a3b8}
+  *{box-sizing:border-box;margin:0;font-family:Tahoma,Arial,sans-serif}
+  body{background:var(--bg);color:var(--tx)}
+  header{padding:16px 20px;background:#0f172a;display:flex;gap:12px;
+    flex-wrap:wrap;align-items:center;position:sticky;top:0}
+  h1{font-size:20px;color:var(--acc);margin-inline-end:auto}
+  select,input{padding:8px 12px;border-radius:8px;border:1px solid #243049;
+    background:var(--card);color:var(--tx)}
+  main{max-width:1000px;margin:20px auto;padding:0 16px;display:grid;gap:12px;
+    grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+  .card{background:var(--card);border-radius:14px;padding:14px;border:1px solid #1f2a44}
+  .lg{font-size:12px;color:var(--mu);margin-bottom:10px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .team{flex:1;text-align:center;font-size:14px}
+  .team img{width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 6px}
+  .score{font-size:24px;font-weight:bold;color:var(--acc)}
+  .live{display:inline-block;background:#ef4444;color:#fff;font-size:11px;
+    padding:2px 8px;border-radius:99px;animation:b 1.2s infinite}
+  @keyframes b{50%{opacity:.4}}
+  a.btn{display:block;margin-top:12px;text-align:center;background:var(--acc);
+    color:#04210f;padding:8px;border-radius:8px;text-decoration:none;font-weight:bold}
+  .msg{grid-column:1/-1;text-align:center;color:var(--mu);padding:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚽ كورة لايف</h1>
+  <select id="country"><option value="">كل الدول</option></select>
+  <input id="q" placeholder="بحث عن فريق...">
+</header>
+<main id="list"><div class="msg">جاري التحميل...</div></main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let matches = [];
+
+// يحاول قراءة الحقول بأكثر من اسم محتمل؛ عدّلها حسب شكل رد الـ API الفعلي
+const pick = (o, ...k) => k.map(x => x.split(".").reduce((a, b) => a?.[b], o)).find(v => v != null);
+
+function norm(m) {
+  return {
+    country: pick(m, "country", "league.country", "competition.country", "area.name") || "غير محدد",
+    league:  pick(m, "league.name", "league", "competition.name", "tournament") || "",
+    home:    pick(m, "home.name", "homeTeam.name", "teams.home.name", "home") || "-",
+    away:    pick(m, "away.name", "awayTeam.name", "teams.away.name", "away") || "-",
+    homeLogo:pick(m, "home.logo", "homeTeam.logo", "teams.home.logo") || "",
+    awayLogo:pick(m, "away.logo", "awayTeam.logo", "teams.away.logo") || "",
+    hs:      pick(m, "score.home", "goals.home", "homeScore") ?? "-",
+    as:      pick(m, "score.away", "goals.away", "awayScore") ?? "-",
+    minute:  pick(m, "minute", "status.elapsed", "time") || "",
+    link:    pick(m, "stream", "streamUrl", "url", "link") || "",
+  };
+}
+
+function render() {
+  const c = $("#country").value, q = $("#q").value.trim().toLowerCase();
+  const rows = matches.filter(m =>
+    (!c || m.country === c) && (!q || (m.home + m.away).toLowerCase().includes(q)));
+  $("#list").innerHTML = rows.length ? rows.map(m => `
+    <div class="card">
+      <div class="lg">${m.country} • ${m.league} <span class="live">مباشر ${m.minute}</span></div>
+      <div class="row">
+        <div class="team">${m.homeLogo ? `<img src="${m.homeLogo}" alt="">` : ""}${m.home}</div>
+        <div class="score">${m.hs} - ${m.as}</div>
+        <div class="team">${m.awayLogo ? `<img src="${m.awayLogo}" alt="">` : ""}${m.away}</div>
+      </div>
+      ${m.link ? `<a class="btn" href="${m.link}" target="_blank" rel="noopener">مشاهدة</a>` : ""}
+    </div>`).join("") : `<div class="msg">لا توجد مباريات</div>`;
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/live");
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    const arr = Array.isArray(j) ? j : (j.data || j.response || j.matches || []);
+    matches = arr.map(norm);
+    const cs = [...new Set(matches.map(m => m.country))].sort();
+    const cur = $("#country").value;
+    $("#country").innerHTML = '<option value="">كل الدول</option>' +
+      cs.map(x => `<option ${x === cur ? "selected" : ""}>${x}</option>`).join("");
+    render();
+  } catch (e) {
+    $("#list").innerHTML = `<div class="msg">خطأ: ${e.message}</div>`;
+  }
+}
+
+$("#country").onchange = render;
+$("#q").oninput = render;
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
